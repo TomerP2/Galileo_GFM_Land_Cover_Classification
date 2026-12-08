@@ -35,6 +35,7 @@ einops = ">=0.8,<1"
 h5py = ">=3.11,<4"
 tqdm = ">=4.66,<5"
 python-dotenv = ">=1.0,<2"
+google-cloud-monitoring = ">=2.31,<3"
 
 [tool.pixi.pypi-dependencies]
 tomer_peled_mgi_thesis = { path = ".", editable = true }
@@ -44,9 +45,12 @@ notebook = "jupyter lab notebooks"
 check-notebook = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=120 --output-dir=runs/notebooks notebooks/0.01-tp-getting-started.ipynb"
 check-geowiki-download = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=7200 --output-dir=runs/notebooks notebooks/geowiki/0.02-tp-geowiki-2015-download.ipynb"
 check-geowiki-exploration = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output-dir=runs/notebooks notebooks/geowiki/0.03-tp-geowiki-2015-exploration.ipynb"
+check-geowiki-dev-subset = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output-dir=runs/notebooks notebooks/geowiki/0.09-tp-geowiki-dev-subset.ipynb"
 check-test-site-sentinel1 = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.04-tp-test-site-sentinel1.ipynb"
 check-test-site-sentinel2 = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3000 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.05-tp-test-site-sentinel2.ipynb"
 check-test-site-srtm = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.06-tp-test-site-srtm-dem.ipynb"
+check-gee-100-sites = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=14400 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.07-tp-gee-100-sites-download-preprocess.ipynb"
+check-s2-cloudscore = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3600 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.08-tp-s2-cloudscore-comparison.ipynb"
 test = "python -m pytest"
 
 [tool.pytest.ini_options]
