@@ -53,6 +53,3 @@ qgis/**/*.qgs.bak
 temp_pdf/
 
 # pixi.lock, source notebooks, guides, and QGIS definitions/projects should be versioned.
-
-# Everything in data
-data/**
