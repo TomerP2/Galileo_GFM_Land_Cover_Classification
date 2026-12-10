@@ -23,6 +23,16 @@ logger = logging.getLogger(__name__)
 GEOWIKI_H5 = PROCESSED_DATA_DIR / "geowiki" / str(geowiki.RECORD_ID) / "geowiki_africa_2015.h5"
 SPLIT_NAMES = {"train_pool": "train", "validation": "val"}
 
+# Site-file layout, shared by the Geo-Wiki file and the WorldCover test file (`h5store`); bump on changes.
+SITE_FILE_LAYOUT_VERSION = 1
+SITE_FILE_README = (
+    "Every dataset has the site as its first axis: row i belongs to row i of sites/. "
+    "sites/: one 1-D array per site attribute. labels/: (site, y, x) label rasters. "
+    "inputs/: Galileo input modalities in physical units. quality/: per-site data quality; "
+    "inputs/ and quality/ rows are valid only where quality/inputs_done is True. "
+    "Bands, units, NoData and dims are in each dataset's attributes."
+)
+
 
 def build_geowiki_site_file(
     h5_path: Path = GEOWIKI_H5, validation_fraction: float = 0.2, n_dev_sites: int = 10_000,
@@ -132,6 +142,9 @@ def write_geowiki_site_file(
 
     source = f"Geo-Wiki 2015 reference data, Zenodo {geowiki.RECORD_ID} ({geowiki.FILE_NAME})"
     attrs = dict(
+        description="Labelled African Geo-Wiki 2015 sites (train/val) for fine-tuning Galileo for land cover "
+                    "classification: site table, label rasters and, once added, Galileo input modalities",
+        layout_version=SITE_FILE_LAYOUT_VERSION, readme=SITE_FILE_README,
         source=source, window_px=window_px, context_px=context_px, pixel_m=pixel_m,
         crs_note="each site in its own UTM CRS (sites/epsg); x_min, y_max = window top-left corner",
         africa_rule="mean cell centre covered by Natural Earth 1:110m CONTINENT == Africa",
@@ -140,6 +153,20 @@ def write_geowiki_site_file(
         **{f"split_{key}": value for key, value in (split_settings or {}).items()},
     )
     dataset_attrs = {
+        "sites": dict(description="one 1-D array per site attribute, one row per site"),
+        "labels": dict(description=f"(site, y, x) label rasters on the {window_px} x {window_px} px window; "
+                                   f"the labelled cells are the centre, {context_px} px of unlabelled context on each side"),
+        "sites/site_id": dict(note="Geo-Wiki sampleid"),
+        "sites/dev_subset": dict(note="True for the development subset (drawn from the training pool)"),
+        "sites/dominant_class": dict(note="most frequent merged class of the site"),
+        "sites/lat": dict(units="degrees (EPSG:4326)", note="site centre = mean of the labelled cell centres"),
+        "sites/lon": dict(units="degrees (EPSG:4326)", note="site centre = mean of the labelled cell centres"),
+        "sites/epsg": dict(note="UTM EPSG code of the site's window"),
+        "sites/x_min": dict(units="m (sites/epsg)", note="window top-left corner, easting"),
+        "sites/y_max": dict(units="m (sites/epsg)", note="window top-left corner, northing"),
+        "sites/grid_residual_m": dict(units="m", note=f"RMS offset of the cell centres from the {pixel_m:g} m pixel centres"),
+        "sites/n_labelled": dict(note="labelled cells inside the window"),
+        "sites/n_outside": dict(note="labelled cells that fell outside the window"),
         "labels/class": dict(units="merged class number", nodata=0, class_numbers=list(MERGED_CLASSES),
                              class_names=list(MERGED_CLASSES.values()), dims="site,y,x",
                              geowiki_to_class=[f"{n} -> {GEOWIKI_TO_MERGED[n]}" for n in class_labels.class_name],
