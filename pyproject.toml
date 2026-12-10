@@ -15,7 +15,7 @@ packages = ["src/tomer_peled_mgi_thesis"]
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
-platforms = ["win-64"]
+platforms = [{ platform = "win-64", cuda = "13" }]
 
 [tool.pixi.dependencies]
 python = "3.12.*"
@@ -40,6 +40,11 @@ scipy = ">=1.14,<2"
 scikit-learn = ">=1.5,<2"
 pyproj = ">=3.6,<4"
 shapely = ">=2,<3"
+pytorch = { version = ">=2.15,<3", build = "*cuda*" }
+wandb = ">=0.31,<1"
+optuna = ">=5.1,<6"
+peft = ">=0.22,<1"
+huggingface_hub = ">=2.6,<3"
 
 [tool.pixi.pypi-dependencies]
 tomer_peled_mgi_thesis = { path = ".", editable = true }
@@ -52,7 +57,9 @@ check-test-site-sentinel1 = "jupyter nbconvert --to notebook --execute --Execute
 check-test-site-sentinel2 = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3000 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.05-tp-test-site-sentinel2.ipynb"
 check-test-site-srtm = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.06-tp-test-site-srtm-dem.ipynb"
 check-gee-100-sites = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=14400 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.07-tp-gee-100-sites-download-preprocess.ipynb"
-check-s2-cloudscore = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3600 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.08-tp-s2-cloudscore-comparison.ipynb"
+check-gee-inputs = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3600 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.11-tp-gee-inputs-download-preprocess.ipynb"
+check-s2-cloudscore ="jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3600 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.08-tp-s2-cloudscore-comparison.ipynb"
+check-galileo-training = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=7200 --output-dir=runs/notebooks notebooks/model_training/3.01-tp-galileo-training-demo.ipynb"
 test = "python -m pytest"
 
 [tool.pytest.ini_options]
