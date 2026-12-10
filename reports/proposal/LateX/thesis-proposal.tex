@@ -63,6 +63,14 @@
 \tableofcontents
 \clearpage
 
+
+\section{Updates since proposal was written}
+\begin{enumerate}
+  \item (4.3) I'm now using Google's Cloud Score+ instead of calculating the quality score as Galileo does (\url{https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_CLOUD_SCORE_PLUS_V1_S2_HARMONIZED}).
+  \item (4.4) Instead of using multiobjective optimization, I will use single-objective TPE instead, with a limit on the maximum training time.
+  \item (4.3) For Sentinel 1 and 2 time series, I am now using a 24-month period from July 2015 to July 2017.
+\end{enumerate}
+
 \section{Context and Background}
 Accurate \acp{LCM} are essential for a large variety of use cases. For example, \acp{LCM} contribute directly to the monitoring of multiple targets of the United Nations' Sustainable Development Goals, such as protecting and restoring ecosystems, enhancing inclusive and sustainable urbanization, combating deforestation and desertification, and monitoring carbon stocks \citep{moraMonitoringProgressSustainable2016}. But while the current \ac{SOTA} \acp{LCM} have a respectable overall accuracy, the accuracy in certain regions and for certain classes can be poor \citep{xuComparativeValidationRecent2024,zhaoAssessingAccuracyConsistency2023}. Regions with a more heterogeneous landscape, such as Oceania and subsaharan-Africa, have worse classification accuracy compared to homogeneous regions such as Europe \citep{zhaoAssessingAccuracyConsistency2023}. Heterogeneous landscapes require more spatial detail for correct classification, and suffer more from problems such as reference data uncertainty \citep{xuComparativeValidationRecent2024}. Classes such as 'Crops' and 'Built-up' also have lower accuracy compared to more common classes such as 'Water', 'Trees', and 'Bare Ground' \citep{xuComparativeValidationRecent2024}. These poorly-classified classes often exhibit similar spectral profiles to other classes (e.g. cropland, grassland, and shrubland looking similar).  The classification accuracy of these classes within heterogeneous regions is often particularly poor. For example, \citet{tsendbazarProductValidationReport2022} found that the 'Built-Up' class in the WorldCover map \citep{zanagaESAWorldCover102022} has a users' accuracy of 47.1\% in Africa, compared to 65.9\% globally. Similarly, cropland has a producers' accuracy of 79.3\% globally, but just 58.9\% in Africa. Critically, accurate mapping of these regions and classes is especially important for various applications. \citet{bettencourtInfrastructureDeficitsInformal2025} show that urban land cover is systematically associated with human development indicators, and \citet{kernerHowAccurateAre2024a} show that inaccuracies in cropland coverage can produce misleading agricultural statistics and estimates. Improving \ac{LCC} in Africa, especially accurate classification of the built-up and cropland classes, is therefore an important and significant goal.
 
