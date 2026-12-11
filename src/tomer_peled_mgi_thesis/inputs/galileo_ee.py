@@ -201,7 +201,12 @@ def s1_placeholder() -> ee.Image:  # new
 
 
 def get_s1_image_collection(region, start_date, end_date):  # Galileo: s1.py (changed)
-    """IW VV and VH collections of one orbit direction (that of the first image), each plus the placeholder.
+    """IW VV and VH collections of one orbit direction, each plus the placeholder.
+
+    The orbit direction is the one with the most IW scenes with VV over the region. Galileo took the
+    direction of the first scene before filtering for IW, so where that scene came from an Extra Wide
+    swath pass (common over coasts, e.g. southern South Africa) no usable scene was left
+    (notebook 0.13).
 
     Examples:
         >>> vv, vh = get_s1_image_collection(region, date(2015, 5, 31), date(2017, 8, 1))  # doctest: +SKIP
@@ -211,17 +216,19 @@ def get_s1_image_collection(region, start_date, end_date):  # Galileo: s1.py (ch
     startDate = ee.DateRange(dates).start()
     endDate = ee.DateRange(dates).end()
 
-    s1 = ee.ImageCollection(S1_COLLECTION).filterDate(startDate, endDate).filterBounds(region)
+    s1 = (ee.ImageCollection(S1_COLLECTION).filterDate(startDate, endDate).filterBounds(region)
+          .filter(ee.Filter.eq("instrumentMode", "IW")))  # changed: IW filter before the orbit is chosen
 
     # different areas have either ascending, descending coverage or both.
     # https://sentinel.esa.int/web/sentinel/missions/sentinel-1/observation-scenario
     # we want the coverage to be consistent (so don't want to take both) but also want to
     # take whatever is available
     placeholder = s1_placeholder()  # new
-    orbit = s1.filter(
-        # changed: .merge(placeholder) so that first() exists when a site has no S1 image at all
-        ee.Filter.eq("orbitProperties_pass", s1.merge(placeholder).first().get("orbitProperties_pass"))
-    ).filter(ee.Filter.eq("instrumentMode", "IW"))
+    # changed: the orbit direction with the most IW VV scenes instead of that of the first scene (any mode)
+    counts = s1.filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VV")).aggregate_histogram("orbitProperties_pass")  # changed
+    passes, n_scenes = counts.keys(), counts.values()  # changed
+    most = ee.Algorithms.If(passes.size().gt(0), passes.get(n_scenes.indexOf(n_scenes.reduce(ee.Reducer.max()))), "NONE")  # changed
+    orbit = s1.filter(ee.Filter.eq("orbitProperties_pass", most))  # changed: IW filter moved up
 
     return (  # changed: placeholder merged in so get_closest_dates never sees an empty collection
         orbit.filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VV")).merge(placeholder),
