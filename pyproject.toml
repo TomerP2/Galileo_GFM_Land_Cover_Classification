@@ -57,6 +57,7 @@ check-gee-inputs = "jupyter nbconvert --to notebook --execute --inplace --Execut
 check-site-file-inventory = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=600 notebooks/downloading_preprocessing_input/0.12-tp-site-file-inventory.ipynb"
 check-gee-eecu-usage = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=600 notebooks/downloading_preprocessing_input/0.13-tp-gee-eecu-usage.ipynb"
 check-site-input-variety = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 notebooks/downloading_preprocessing_input/0.15-tp-site-input-variety.ipynb"
+check-pixel-input-class = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 notebooks/downloading_preprocessing_input/0.16-tp-pixel-input-class.ipynb"
 check-s2-cloudscore ="jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/downloading_preprocessing_input/0.08-tp-s2-cloudscore-comparison.ipynb"
 check-galileo-training = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=7200 notebooks/model_training/3.01-tp-galileo-training-demo.ipynb"
 build-targets = "python -m tomer_peled_mgi_thesis.targets"

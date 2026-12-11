@@ -39,8 +39,10 @@ notebooks/       numbered notebooks (see notebooks/README.md)
   downloading_preprocessing_input/   0.08 S2 compositing: Galileo cloud score vs Cloud Score+
                                      0.11 section 2: walkthrough of inputs/ for 20 dev sites → HDF5 site file
                                      0.12 site file inventory: target data, download progress, images per site
-                                     0.13 EECU usage: this month vs 1,000 EECU-h allowance, hourly last 7 days
+                                     0.13 EECU usage: this month vs 1,000 EECU-h allowance, hourly last 7 days,
+                                     EECU per downloaded site → EECU-h and months needed for all sites
                                      0.15 between-site variety of the inputs, per modality and majority class
+                                     0.16 per-pixel inputs vs the target class (effect size, AUC, within-site)
   model_training/                    3.01 Galileo fine-tuning demo: loader, model (linear / UPerNet / U-Net head;
                                      frozen / LoRA / full), train_model() with W&B, smoke runs, Optuna MOTPE
 src/tomer_peled_mgi_thesis/          reusable code: config (paths, .env), run logging
@@ -86,8 +88,9 @@ Each notebook can also run headless; it is executed in place, so its outputs are
 | `pixi run --locked check-target-data` | 0.10 — section 1: fetch Geo-Wiki 2015 (~2 GB) and Natural Earth, select Africa, merged classes, train/val split, 10,000-site dev subset (≥ 40,000 px per class), heterogeneity → CSV, GeoPackage, `.qlr`, HDF5 site file |
 | `pixi run --locked check-gee-inputs` | 0.11 — section 2 step by step for 20 dev-subset sites: download, preprocessing per modality, one-site figure of all modalities, availability, written into the HDF5 site file (~0.8 EECU-hours first run, none on reruns) |
 | `pixi run --locked check-site-file-inventory` | 0.12 — status of the HDF5 site file: sites with target data, sites with inputs written (per split / dev subset, map), completeness per modality, S2/S1 images and steps with data per site, map of sites with / without S1; read-only, safe while `download-inputs` runs |
-| `pixi run --locked check-gee-eecu-usage` | 0.13 — Earth Engine EECU-hours used this calendar month vs the 1,000-hour allowance, and per hour over the last 7 days (Cloud Monitoring); read-only |
+| `pixi run --locked check-gee-eecu-usage` | 0.13 — Earth Engine EECU-hours used this calendar month vs the 1,000-hour allowance, per hour over the last 7 days, and EECU per site downloaded into the HDF5 site file, extrapolated to all sites (EECU-hours and months of allowance still needed) (Cloud Monitoring); read-only |
 | `pixi run --locked check-site-input-variety` | 0.15 — site means of every input for the completed sites: spread between sites vs over time, correlation between modalities, differences between majority classes (Kruskal-Wallis effect size, boxplots, class profiles); read-only |
+| `pixi run --locked check-pixel-input-class` | 0.16 — per labelled pixel of the completed sites: which inputs differ between the pixel classes (Kruskal-Wallis effect size vs the majority-class one of 0.15, boxplots), which input tells which class apart (one-vs-rest AUC), and what the per-pixel inputs still separate within a site; read-only |
 | `pixi run --locked check-s2-cloudscore` | 0.08 — S2 composites with Galileo's cloud score vs Cloud Score+ for 100 sites: EECU, clear share, value differences |
 | `pixi run --locked check-galileo-training` | 3.01 — Galileo fine-tuning demo on the train-split sites that have inputs: loader, every head / fine-tuning / patch-size option, baseline run logged to W&B, checkpoint reload and prediction, 3-trial Optuna MOTPE study (needs the Galileo weights in `data/external/galileo/`, see its README, and a CUDA GPU) |
 | `pixi run --locked build-targets` | section 1 without the notebook: Geo-Wiki download, Africa, merged classes, train/val split, dev subset → HDF5 site file. Keeps an existing file; `--overwrite` replaces it, including downloaded inputs. See [Reference site file](#reference-site-file-section-1) |
