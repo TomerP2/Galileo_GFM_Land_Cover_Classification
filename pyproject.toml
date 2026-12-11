@@ -51,15 +51,16 @@ tomer_peled_mgi_thesis = { path = ".", editable = true }
 
 [tool.pixi.tasks]
 notebook = "jupyter lab notebooks"
-check-notebook = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=120 --output-dir=runs/notebooks notebooks/0.01-tp-getting-started.ipynb"
-check-target-data = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=7200 --output-dir=runs/notebooks notebooks/downloading_preprocessing_target/0.10-tp-geowiki-target-data.ipynb"
-check-test-site-sentinel1 = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.04-tp-test-site-sentinel1.ipynb"
-check-test-site-sentinel2 = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3000 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.05-tp-test-site-sentinel2.ipynb"
-check-test-site-srtm = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.06-tp-test-site-srtm-dem.ipynb"
-check-gee-100-sites = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=14400 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.07-tp-gee-100-sites-download-preprocess.ipynb"
-check-gee-inputs = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3600 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.11-tp-gee-inputs-download-preprocess.ipynb"
-check-s2-cloudscore ="jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3600 --output-dir=runs/notebooks notebooks/downloading_preprocessing_input/0.08-tp-s2-cloudscore-comparison.ipynb"
-check-galileo-training = "jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=7200 --output-dir=runs/notebooks notebooks/model_training/3.01-tp-galileo-training-demo.ipynb"
+check-notebook = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=120 notebooks/0.01-tp-getting-started.ipynb"
+check-target-data = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=7200 notebooks/downloading_preprocessing_target/0.10-tp-geowiki-target-data.ipynb"
+check-gee-inputs = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/downloading_preprocessing_input/0.11-tp-gee-inputs-download-preprocess.ipynb"
+check-site-file-inventory = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=600 notebooks/downloading_preprocessing_input/0.12-tp-site-file-inventory.ipynb"
+check-gee-eecu-usage = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=600 notebooks/downloading_preprocessing_input/0.13-tp-gee-eecu-usage.ipynb"
+check-site-input-variety = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 notebooks/downloading_preprocessing_input/0.15-tp-site-input-variety.ipynb"
+check-s2-cloudscore ="jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/downloading_preprocessing_input/0.08-tp-s2-cloudscore-comparison.ipynb"
+check-galileo-training = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=7200 notebooks/model_training/3.01-tp-galileo-training-demo.ipynb"
+build-targets = "python -m tomer_peled_mgi_thesis.targets"
+download-inputs = "python -m tomer_peled_mgi_thesis.inputs"
 test = "python -m pytest"
 
 [tool.pytest.ini_options]
