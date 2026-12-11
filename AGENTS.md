@@ -37,6 +37,12 @@ substitute these project values. The starter notebook is
   existing environment variables win). Keep secrets only in `.env` or the environment,
   list variable names in `.env.example`, and import `config` in notebooks instead of
   reading `os.environ` directly.
+- Notebook execution: unlike the shared notebook, Pixi and run-reporting guides, execute
+  notebooks in place (`jupyter nbconvert --to notebook --execute --inplace ...`), not as
+  a copy in `runs/notebooks/`. Keep the reviewed outputs (tables, figures, summaries) in
+  the notebooks in `notebooks/` and commit them, so readers on GitHub see each notebook
+  with its results. Still remove secrets, large widget payloads and noisy output before
+  handoff, and keep large products in `data/` or `runs/`.
 - LaTeX: do not compile LaTeX documents (e.g. with `latexmk` or `pdflatex`) in
   `reports/`. Edit the `.tex` sources only; the user compiles them.
 
