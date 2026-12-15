@@ -42,9 +42,14 @@ notebooks/       numbered notebooks (see notebooks/README.md)
                                      0.13 EECU usage: this month vs 1,000 EECU-h allowance, hourly last 7 days,
                                      EECU per downloaded site → EECU-h and months needed for all sites
                                      0.15 between-site variety of the inputs, per modality and majority class
-                                     0.16 per-pixel inputs vs the target class (effect size, AUC, within-site)
-  model_training/                    3.01 Galileo fine-tuning demo: loader, model (linear / UPerNet / U-Net head;
-                                     frozen / LoRA / full), train_model() with W&B, smoke runs, Optuna MOTPE
+                                     0.16 per-pixel inputs vs the target class (effect size, AUC, within-site);
+                                     S1/S2 time-series metrics for Crops / Herbaceous / Shrubs
+  model_training/                    3.01 first lightweight Galileo model on the completed dev (train) and val sites:
+                                     loader, model (Nano / Tiny; frozen / LoRA; linear / U-Net head), one W&B run,
+                                     validation metrics, confusion matrix, prediction maps
+                                     3.02 the same training on one GPU of Anunna (WUR HPC): clone on Lustre,
+                                     copy the site file, Slurm jobs (environment, training), monitor, cost
+hpc/             Slurm job scripts for Anunna: pixi-install (environment), pixi-task-gpu (a Pixi task on one GPU)
 src/tomer_peled_mgi_thesis/          reusable code: config (paths, .env), run logging
   single_file_galileo.py             Galileo model, copied unchanged from the Galileo repository
   classes.py                         merged classes 1-7 and the Geo-Wiki remapping
@@ -75,9 +80,15 @@ pixi install --locked
 pixi run --locked notebook
 ```
 
-Training (3.01) logs to [Weights & Biases](https://wandb.ai): run `pixi run wandb login` once, or set
+Training (3.01) logs to [Weights & Biases](https://wandb.ai), team `tomer-a-peled`, project `Tomer Thesis`: run `pixi run wandb login` once, or set
 `WANDB_MODE=offline` in `.env` to keep runs local (see `.env.example`). The environment installs CUDA PyTorch
-(needs an NVIDIA driver for CUDA 13).
+(needs an NVIDIA driver for CUDA 13). Training saves a checkpoint after every epoch in `runs/models/<run name>/`; rerunning 3.01 after an interruption resumes from the last finished epoch.
+
+To train on Anunna (WUR HPC) instead of the laptop, run [3.02](notebooks/model_training/3.02-tp-anunna-training-job.ipynb)
+from the laptop: it clones the pushed commit into Lustre, copies the site file and Galileo weights, builds the
+environment in a CPU job and runs 3.01 in a single-GPU job, then reports its use and cost. It needs `ANUNNA_USER`,
+`ANUNNA_PROJECT` and an ssh-agent in `.env` (see `.env.example` and the notebook's section 0). The lock includes
+`linux-64` for this.
 
 Earth Engine notebooks (0.08, 0.11, 0.13, 0.14) need a Cloud project id: copy `.env.example` to
 `.env`, set `EE_PROJECT`, and run `pixi run earthengine authenticate` once.
@@ -90,9 +101,9 @@ Each notebook can also run headless; it is executed in place, so its outputs are
 | `pixi run --locked check-site-file-inventory` | 0.12 — status of the HDF5 site file: sites with target data, sites with inputs written (per split / dev subset, map), completeness per modality, S2/S1 images and steps with data per site, map of sites with / without S1; read-only, safe while `download-inputs` runs |
 | `pixi run --locked check-gee-eecu-usage` | 0.13 — Earth Engine EECU-hours used this calendar month vs the 1,000-hour allowance, per hour over the last 7 days, and EECU per site downloaded into the HDF5 site file, extrapolated to all sites (EECU-hours and months of allowance still needed) (Cloud Monitoring); read-only |
 | `pixi run --locked check-site-input-variety` | 0.15 — site means of every input for the completed sites: spread between sites vs over time, correlation between modalities, differences between majority classes (Kruskal-Wallis effect size, boxplots, class profiles); read-only |
-| `pixi run --locked check-pixel-input-class` | 0.16 — per labelled pixel of the completed sites: which inputs differ between the pixel classes (Kruskal-Wallis effect size vs the majority-class one of 0.15, boxplots), which input tells which class apart (one-vs-rest AUC), and what the per-pixel inputs still separate within a site; read-only |
+| `pixi run --locked check-pixel-input-class` | 0.16 — per labelled pixel of the completed sites: which inputs differ between the pixel classes (Kruskal-Wallis effect size vs the majority-class one of 0.15, boxplots), which input tells which class apart (one-vs-rest AUC), and what the per-pixel inputs still separate within a site; for Crops / Herbaceous / Shrubs, phenology metrics from the S1 and S2 time series (timing relative to the rain peak, green-up and senescence rates, dry-season level, S1 seasonal change), pairwise AUC and a site-grouped gradient-boosting check (means vs + time series); read-only |
 | `pixi run --locked check-s2-cloudscore` | 0.08 — S2 composites with Galileo's cloud score vs Cloud Score+ for 100 sites: EECU, clear share, value differences |
-| `pixi run --locked check-galileo-training` | 3.01 — Galileo fine-tuning demo on the train-split sites that have inputs: loader, every head / fine-tuning / patch-size option, baseline run logged to W&B, checkpoint reload and prediction, 3-trial Optuna MOTPE study (needs the Galileo weights in `data/external/galileo/`, see its README, and a CUDA GPU) |
+| `pixi run --locked check-galileo-training` | 3.01 — first lightweight Galileo model (Tiny, LoRA, patch 4, U-Net head, class-balanced cross-entropy; ~2 h on an 8 GB laptop GPU): trained on the train-split (dev subset) sites with inputs, evaluated on the validation-split sites with inputs against a majority-class baseline (per-class F1, confusion matrix, prediction maps), logged to W&B with a checkpoint in `runs/models/` (needs the Galileo weights in `data/external/galileo/`, see its README, and a CUDA GPU) |
 | `pixi run --locked build-targets` | section 1 without the notebook: Geo-Wiki download, Africa, merged classes, train/val split, dev subset → HDF5 site file. Keeps an existing file; `--overwrite` replaces it, including downloaded inputs. See [Reference site file](#reference-site-file-section-1) |
 | `pixi run --locked download-inputs --sites dev` | section 2 for a group of sites: `--sites dev` (10,000-site dev subset, default), `train` (all train-split sites, dev included), `val` (validation split) or `all`; add `--max-sites 3` to test (~150 EECU-s per site) and `--keep-staged` to keep every downloaded site as a backup (~1.4 MB per site). Resumable: rerun the same command after an interruption. See [Input modalities](#input-modalities-section-2) |
 | `pixi run --locked test` | pytest suite |

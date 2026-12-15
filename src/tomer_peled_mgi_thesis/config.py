@@ -34,6 +34,13 @@ EE_SERVICE_ACCOUNT_KEY_FILE = os.environ.get("EE_SERVICE_ACCOUNT_KEY_FILE")
 # export .qlr layer definitions with PyQGIS. Unset: notebooks look for the newest C:/Program Files/QGIS*/ install.
 QGIS_PYTHON = os.environ.get("QGIS_PYTHON")
 
+# Anunna (WUR HPC) for training jobs (notebook 3.02): user name, the Slurm project number (sent as --comment)
+# and how ssh logs in: an ssh-agent socket holding the user's key (preferred on Windows) or a key file.
+ANUNNA_USER = os.environ.get("ANUNNA_USER")
+ANUNNA_PROJECT = os.environ.get("ANUNNA_PROJECT")
+ANUNNA_SSH_AGENT_SOCK = os.environ.get("ANUNNA_SSH_AGENT_SOCK")
+ANUNNA_SSH_KEY = os.environ.get("ANUNNA_SSH_KEY")
+
 # Resolve relative to this source file, not the notebook's working directory.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"

@@ -1,2 +1,5 @@
 # Keep local guide backups portable across platforms.
 guides/*.md text eol=lf
+# Job scripts run on Linux (Anunna): keep LF line endings.
+*.sbatch text eol=lf
+*.sh text eol=lf

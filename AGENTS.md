@@ -45,6 +45,13 @@ substitute these project values. The starter notebook is
   handoff, and keep large products in `data/` or `runs/`.
 - LaTeX: do not compile LaTeX documents (e.g. with `latexmk` or `pdflatex`) in
   `reports/`. Edit the `.tex` sources only; the user compiles them.
+- Anunna (WUR HPC cluster): for any task involving Anunna (ssh to
+  `login.anunna.wur.nl`, Slurm jobs, `/lustre` storage, cluster environments, archiving,
+  or workflow engines run there), first load and follow the `anunna` skill from
+  <https://git.wur.nl/anunna/anunna-skill>. It is installed as a personal skill in
+  `~/.claude/skills/anunna` (Claude Code) or `~/.agents/skills/anunna` (other agents).
+  If it is not installed, stop and tell the user rather than working without it. Keep
+  the Slurm project number in a project file (e.g. `.env`), never hardcoded.
 
 ## Task routing — conditional requirements
 
