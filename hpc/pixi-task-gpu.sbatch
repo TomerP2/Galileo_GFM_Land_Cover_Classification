@@ -7,18 +7,19 @@
 #   sbatch --comment=<project number> --output=<clone>/runs/slurm/%x_%j.out \
 #          --export=ALL,PIXI_BIN=<pixi>,PIXI_CACHE_DIR=<cache> hpc/pixi-task-gpu.sbatch check-galileo-training
 #
-# Resources: one GPU with bf16 (A100, L40S or A6000; the V100s have no bf16), 4 cores for the data loader and
-# 16G memory (the ~4,150 preloaded sites of 3.01 take about 2 GB). The time limit is about 1.5x the 2 h that
-# 3.01 needs on the 8 GB laptop GPU; a datacentre GPU is faster. 3.01 checkpoints every epoch, so a run that hits
-# the limit resumes when resubmitted. Right-size these after the first run (notebook 3.02, section 6).
+# Resources: one GPU with bf16 (A100, L40S or A6000; the V100s have no bf16), 4 cores and 6G memory, 50 minutes.
+# Measured (job 44881511, 2026-12-15, 3.01 with 3,156 train / 1,000 val sites, A100): 24 min, 93 % CPU use of
+# 4 cores, peak memory 4.2 GB, GPU use ~88 %. The limit is about 2x that run (an L40S or A6000 is slower than an
+# A100). Raise time and memory when 3.01 gets more sites or epochs. 3.01 checkpoints every epoch, so a run that
+# hits the limit resumes when resubmitted. Check use after every run (notebook 3.02, section 7).
 #SBATCH --job-name=galileo-train
 #SBATCH --partition=gpu
 #SBATCH --qos=std
 #SBATCH --gres=gpu:1
 #SBATCH --constraint=A100|L40S|A6000
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=16G
-#SBATCH --time=03:00:00
+#SBATCH --mem=6G
+#SBATCH --time=00:50:00
 
 set -euo pipefail
 task=${1:?usage: sbatch [options] hpc/pixi-task-gpu.sbatch <pixi task>}

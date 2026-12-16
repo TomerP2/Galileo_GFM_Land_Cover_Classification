@@ -8,13 +8,14 @@
 #   sbatch --comment=<project number> --output=<clone>/runs/slurm/%x_%j.out \
 #          --export=ALL,PIXI_BIN=<pixi>,PIXI_CACHE_DIR=<cache> hpc/pixi-install.sbatch
 #
-# A first install downloads and unpacks a few GB (CUDA PyTorch); 1 hour leaves room for a slow Lustre.
+# Measured (job 44881510, 2026-12-15, first install): 2 min, 28 % CPU use of 4 cores, peak memory 0.4 GB.
+# 2 cores, 2G and 20 minutes leave room for a busier Lustre; notebook 3.02 passes the same values.
 #SBATCH --job-name=pixi-install
 #SBATCH --partition=main
 #SBATCH --qos=std
-#SBATCH --cpus-per-task=4
-#SBATCH --mem=8G
-#SBATCH --time=01:00:00
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=2G
+#SBATCH --time=00:20:00
 
 set -euo pipefail
 : "${PIXI_BIN:?PIXI_BIN (path to the pixi executable on Lustre) is not set}"
