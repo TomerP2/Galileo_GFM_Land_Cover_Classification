@@ -27,13 +27,21 @@ Start design: instead of TPE's random start-up trials, a study can begin with a 
 configurations (`START_DESIGN`, made by notebook 3.07): every model size x patch size pair twice, decoders and
 fine-tuning modes spread evenly over them, learning rates on a Latin hypercube. `enqueue_design` queues its rows once
 per study; workers run queued trials first, in table order, and TPE starts after `N_RANDOM_TRIALS` finished trials.
+
+Interrupted trials: a worker that dies (node failure, a crash, a job killed at its limit) leaves its trial RUNNING in
+the journal for good; the sampler would treat it as a poor result forever, and its training would be lost. Every
+trial therefore records a heartbeat after each epoch, and every worker, at its start and after each trial, looks for
+RUNNING trials whose heartbeat is older than `STALE_HOURS` (`recover_stale_trials`): each is marked failed and queued
+again under the same run name, so `finetune.train_model` resumes it after its last saved epoch (`last.pt`); its time
+limit counts the GPU-hours of both attempts. `status.study_status` summarises a study for the daily status mail.
 """
 
 import gc
 import os
 import platform
+import time
 import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -47,6 +55,7 @@ from optuna.storages.journal import JournalFileBackend, JournalFileOpenLock
 from tomer_peled_mgi_thesis.training.config import MODELS_DIR, OPTIONS, TUNING_DIR, TrainConfig
 from tomer_peled_mgi_thesis.training.dataset import GeowikiGalileoDataset
 from tomer_peled_mgi_thesis.training.finetune import train_model
+from tomer_peled_mgi_thesis.training.status import STALE_HOURS, study_status  # noqa: F401 (part of this API)
 
 DIRECTION = "maximize"  # best validation macro F1
 OBJECTIVE_NAME = "val_macro_f1"
@@ -91,6 +100,11 @@ def suggest_config(trial: optuna.Trial, base: TrainConfig) -> TrainConfig:
 def journal_path(study_name: str, tuning_dir: Path = TUNING_DIR) -> Path:
     """The study's journal file, `<tuning_dir>/<study_name>.journal`."""
     return tuning_dir / f"{study_name}.journal"
+
+
+def queue_lock_path(study_name: str, tuning_dir: Path = TUNING_DIR) -> Path:
+    """Base path of the lock that workers hold while they change the queue (`<journal>.queue.lock` when held)."""
+    return Path(f"{journal_path(study_name, tuning_dir)}.queue")
 
 
 def load_study(study_name: str, storage_path: Path | None = None, sampler_seed: int | None = None) -> optuna.Study:
@@ -220,14 +234,20 @@ def make_objective(base: TrainConfig, train_data: GeowikiGalileoDataset, val_dat
 
     def objective(trial: optuna.Trial) -> float:
         cfg = suggest_config(trial, base)
-        name = f"{study_name}-trial{trial.number:03d}"
+        name = trial.user_attrs.get("resume_of") or f"{study_name}-trial{trial.number:03d}"  # a recovered trial resumes
         trial.set_user_attr("run_name", name)
+        trial.set_user_attr("heartbeat", time.time())
+
+        def heartbeat(entry: dict) -> None:  # after every epoch: this trial is alive (see recover_stale_trials)
+            trial.set_user_attr("heartbeat", time.time())
+            trial.set_user_attr("epochs_done", entry["epoch"])
         trial.set_user_attr("gpu", torch.cuda.get_device_name() if torch.cuda.is_available() else "cpu")
         trial.set_user_attr("node", platform.node())  # worker: node and Slurm job (parallel workers on Anunna)
         trial.set_user_attr("slurm_job", os.environ.get("SLURM_JOB_ID", "none"))
         try:
             result = train_model(cfg, train_data, val_data, name=name, device=device, group=study_name, tags=("tuning",),
-                                 num_workers=num_workers, wandb_mode=wandb_mode, models_dir=models_dir / study_name)
+                                 num_workers=num_workers, wandb_mode=wandb_mode, models_dir=models_dir / study_name,
+                                 callbacks=(heartbeat,))
             trial.set_user_attr("stopped", result.stopped)
             trial.set_user_attr("gpu_hours", result.gpu_hours)
             trial.set_user_attr("best_epoch", result.best_epoch)
@@ -269,11 +289,55 @@ def start_window_seconds(finish_by: datetime, max_train_hours: float, now: datet
     return max((finish_by - now).total_seconds() - (max_train_hours + margin_hours) * 3600, 0.0)
 
 
+def recover_stale_trials(study: optuna.Study, lock_path: Path, stale_hours: float = STALE_HOURS,
+                         now: float | None = None) -> list[int]:
+    """Mark interrupted trials failed and queue them again, to resume from their last saved epoch.
+
+    A RUNNING trial whose heartbeat (or start, if it has none) is older than `stale_hours` belongs to a worker that
+    died. It is told FAIL, so the sampler no longer counts it as running, and its parameters are queued again with
+    `resume_of` = its run name (the new trial trains in the same folder and W&B run, from `last.pt`), `recovered_from`
+    = its number, and its `design_row`, if any. A trial that died before its parameters were drawn is only marked
+    failed. Runs under the queue lock, so two workers never recover the same trial.
+
+    Args:
+        study: The study.
+        lock_path: Base path of the queue lock (`queue_lock_path`).
+        stale_hours: Hours without a heartbeat after which a trial counts as interrupted.
+        now: Current time in seconds since the epoch (default: now).
+
+    Returns:
+        Numbers of the trials recovered.
+
+    Examples:
+        >>> recover_stale_trials(load_study("hpo-1"), queue_lock_path("hpo-1"))  # doctest: +SKIP
+        [7]
+    """
+    now = time.time() if now is None else now
+    lock = JournalFileOpenLock(str(lock_path))
+    lock.acquire()
+    try:
+        recovered = []
+        for t in study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.RUNNING,)):
+            last = t.user_attrs.get("heartbeat", t.datetime_start.timestamp() if t.datetime_start else now)
+            if now - last < stale_hours * 3600:
+                continue
+            study.tell(t.number, state=optuna.trial.TrialState.FAIL)
+            if t.params and "run_name" in t.user_attrs:
+                attrs = {"resume_of": t.user_attrs["run_name"], "recovered_from": t.number}
+                if "design_row" in t.user_attrs:
+                    attrs["design_row"] = t.user_attrs["design_row"]
+                study.enqueue_trial(t.params, user_attrs=attrs)
+            recovered.append(t.number)
+    finally:
+        lock.release()
+    return recovered
+
+
 def run_tuning(study: optuna.Study, objective: Callable[[optuna.Trial], float], n_trials: int | None,
-               timeout: float | None = None) -> None:
+               timeout: float | None = None, callbacks: Sequence[Callable] = ()) -> None:
     """Run trials in this process until `n_trials` are done or `timeout` seconds have passed (Optuna's semantics:
     no new trial starts after `timeout`, a running one finishes); a trial that runs out of GPU memory is recorded
-    as failed.
+    as failed. `callbacks` are Optuna's: called with (study, trial) after every trial.
 
     Side effects: trains models (see `make_objective`) and writes to the study's journal.
 
@@ -281,7 +345,7 @@ def run_tuning(study: optuna.Study, objective: Callable[[optuna.Trial], float], 
         >>> run_tuning(load_study("hpo-1"), objective, n_trials=2)  # doctest: +SKIP
     """
     study.optimize(objective, n_trials=n_trials, timeout=timeout, catch=(torch.cuda.OutOfMemoryError,),
-                   gc_after_trial=True)
+                   gc_after_trial=True, callbacks=list(callbacks))
 
 
 def trials_table(study: optuna.Study) -> pd.DataFrame:

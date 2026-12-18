@@ -40,6 +40,7 @@ ANUNNA_USER = os.environ.get("ANUNNA_USER")
 ANUNNA_PROJECT = os.environ.get("ANUNNA_PROJECT")
 ANUNNA_SSH_AGENT_SOCK = os.environ.get("ANUNNA_SSH_AGENT_SOCK")
 ANUNNA_SSH_KEY = os.environ.get("ANUNNA_SSH_KEY")
+ANUNNA_MAIL = os.environ.get("ANUNNA_MAIL")  # failure and status mails of tuning studies (3.06)
 
 # Resolve relative to this source file, not the notebook's working directory.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

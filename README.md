@@ -59,7 +59,7 @@ notebooks/       numbered notebooks (see notebooks/README.md)
                                      3.07 start design of the tuning study: 20 balanced first trials (pairs, decoders,
                                      fine-tuning, Latin hypercube learning rates), run order and schedule
 hpc/             Slurm job scripts for Anunna: pixi-install (environment), pixi-task-gpu (a Pixi task on one GPU),
-                 hpt-smoke.sh (GPU smoke test before a tuning study)
+                 hpt-smoke.sh (GPU smoke test before a tuning study), hpt-status.sbatch (daily status mail of a study)
 src/tomer_peled_mgi_thesis/          reusable code: config (paths, .env), run logging
   single_file_galileo.py             Galileo model, copied unchanged from the Galileo repository
   classes.py                         merged classes 1-7 and the Geo-Wiki remapping
@@ -114,7 +114,10 @@ the study has ended, fetch the executed 3.05. The full study runs the same way f
 20 epochs), 14 days, each worker a chain of 3-day jobs (the GPU partition's limit) that each start no trial that could
 outlast their own time limit (`--finish-within`). Its first 20 trials are a balanced start design from
 [3.07](notebooks/model_training/3.07-tp-hpt-start-design.ipynb) (`src/tomer_peled_mgi_thesis/training/start_design.csv`),
-which every worker job queues with `--design`; TPE chooses the rest.
+which every worker job queues with `--design`; TPE chooses the rest. The study needs no watching: a trial whose worker
+died is resumed from its last epoch by the next worker (a heartbeat per epoch, `tuning.recover_stale_trials`), Slurm
+mails `ANUNNA_MAIL` (in `.env`) when a job fails, `hpc/hpt-status.sbatch` mails a status report every morning, and
+3.06 checks the A100 nodes, maintenance reservations, the quota and mail before it submits.
 
 Models are trained on Anunna (WUR HPC), not on the laptop: run [3.02](notebooks/model_training/3.02-tp-anunna-training-job.ipynb)
 from the laptop: it clones the pushed commit into Lustre, copies the site file and Galileo weights, builds the

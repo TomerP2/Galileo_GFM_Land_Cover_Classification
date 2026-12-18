@@ -248,3 +248,43 @@ def test_design_outside_the_search_space_is_refused(tmp_path) -> None:
     with pytest.raises(ValueError, match="decoder"):
         enqueue_design(study, bad, tmp_path / "lock")
     assert not study.get_trials()
+
+
+def test_interrupted_trial_is_queued_again_and_resumes_under_its_name(tmp_path, monkeypatch) -> None:
+    """A worker dies mid-trial: after STALE_HOURS without a heartbeat the trial is failed and re-run as the same run."""
+    from types import SimpleNamespace
+
+    from tomer_peled_mgi_thesis.training import tuning
+
+    names = []
+
+    def fake_train(cfg, *args, name, callbacks=(), **kwargs):
+        names.append(name)
+        for cb in callbacks:
+            cb({"epoch": 1})
+        return SimpleNamespace(stopped="completed", gpu_hours=0.1, best_epoch=1, epochs_trained=1,
+                               peak_gpu_mem_gb=1.0, wandb_url=None, best_macro_f1=0.5)
+
+    monkeypatch.setattr(tuning, "train_model", fake_train)
+    study = tuning.load_study("s", storage_path=tmp_path / "s.journal", sampler_seed=0)
+    objective = tuning.make_objective(TrainConfig(max_train_hours=1.0), None, None, "s", models_dir=tmp_path)
+    lock = tmp_path / "s.journal.queue"
+
+    dead = study.ask()  # the dead worker's trial: parameters drawn, heartbeat set, then nothing
+    tuning.suggest_config(dead, TrainConfig())
+    dead.set_user_attr("run_name", "s-trial000")
+    dead.set_user_attr("heartbeat", 1000.0)
+    live = study.ask()
+    live.set_user_attr("heartbeat", 1000.0 + 5 * 3600)  # another worker, alive
+
+    assert tuning.recover_stale_trials(study, lock, now=1000.0 + 6.5 * 3600) == [0]
+    assert tuning.recover_stale_trials(study, lock, now=1000.0 + 6.5 * 3600) == []  # done once
+    assert study.trials[0].state == optuna.trial.TrialState.FAIL
+    assert study.trials[1].state == optuna.trial.TrialState.RUNNING
+    status = tuning.study_status(study, now=1000.0 + 6.5 * 3600)
+    assert "Queued: 1" in status and "trial   1" in status
+
+    study.optimize(objective, n_trials=1)
+    resumed = study.trials[2]
+    assert names == ["s-trial000"] and resumed.params == study.trials[0].params
+    assert resumed.user_attrs["recovered_from"] == 0 and resumed.user_attrs["epochs_done"] == 1

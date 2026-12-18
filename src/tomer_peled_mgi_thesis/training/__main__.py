@@ -29,7 +29,7 @@ from tomer_peled_mgi_thesis.training.config import TrainConfig, config_from_dict
 from tomer_peled_mgi_thesis.training.dataset import make_datasets, select_sites
 from tomer_peled_mgi_thesis.training.finetune import train_model
 from tomer_peled_mgi_thesis.training.tuning import (
-    enqueue_design, journal_path, load_study, make_objective, run_tuning, start_window_seconds,
+    enqueue_design, load_study, make_objective, queue_lock_path, recover_stale_trials, run_tuning, start_window_seconds,
 )
 
 
@@ -164,15 +164,22 @@ def main(argv: list[str] | None = None) -> None:
                         result.stopped, result.checkpoint, result.wandb_url)
         else:
             study = load_study(args.study, sampler_seed=args.sampler_seed)
+            lock = queue_lock_path(args.study)
             if args.design:
-                n_queued = enqueue_design(study, pd.read_csv(args.design), Path(f"{journal_path(args.study)}.design"))
+                n_queued = enqueue_design(study, pd.read_csv(args.design), lock)
                 logger.info("Start design %s: %d trials queued now", args.design, n_queued)
+
+            def recover(study, _trial=None) -> None:  # at start and after every trial: resume interrupted trials
+                if recovered := recover_stale_trials(study, lock):
+                    logger.warning("Interrupted trials %s marked failed and queued again to resume", recovered)
+
+            recover(study)
             objective = make_objective(cfg, train_data, val_data, args.study, num_workers=args.num_workers,
                                        wandb_mode=args.wandb_mode)
             n_trials = args.n_trials if args.n_trials or finish_by else 1
             logger.info("Worker: %s trials, new trials start for %s", n_trials or "unlimited",
                         f"{timeout / 3600:.2f} h (done by {finish_by:%Y-%m-%d %H:%M})" if timeout is not None else "any time")
-            run_tuning(study, objective, n_trials, timeout=timeout)
+            run_tuning(study, objective, n_trials, timeout=timeout, callbacks=(recover,))
             done = [t for t in study.trials if t.value is not None]
             best = max(done, key=lambda t: t.value) if done else None
             logger.info("Study %s: %d trials; best so far %s", args.study, len(study.trials),
