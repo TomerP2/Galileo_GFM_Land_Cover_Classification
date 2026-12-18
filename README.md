@@ -44,12 +44,22 @@ notebooks/       numbered notebooks (see notebooks/README.md)
                                      0.15 between-site variety of the inputs, per modality and majority class
                                      0.16 per-pixel inputs vs the target class (effect size, AUC, within-site);
                                      S1/S2 time-series metrics for Crops / Herbaceous / Shrubs
-  model_training/                    3.01 first lightweight Galileo model on the completed dev (train) and val sites:
-                                     loader, model (Nano / Tiny; frozen / LoRA; linear / U-Net head), one W&B run,
-                                     validation metrics, confusion matrix, prediction maps
-                                     3.02 the same training on one GPU of Anunna (WUR HPC): clone on Lustre,
-                                     copy the site file, Slurm jobs (environment, training), monitor, cost
-hpc/             Slurm job scripts for Anunna: pixi-install (environment), pixi-task-gpu (a Pixi task on one GPU)
+  model_training/                    3.01 first lightweight Galileo model (laptop; superseded by 3.03)
+                                     3.02 training on one GPU of Anunna (WUR HPC): clone on Lustre, copy the site
+                                     file, Slurm jobs (environment, training), monitor, cost
+                                     3.03 walkthrough of training/ and one trained model (run on Anunna by 3.02):
+                                     loader, encoder levels, decoders, fine-tuning modes, schedule, training,
+                                     validation metrics, confusion matrix, prediction maps, tuning and RQ configs
+                                     3.04 test tuning study on 2 Anunna GPUs (laptop): job folder with the local code,
+                                     chain environment -> GPU smoke test -> 2 Optuna workers -> results; status, cost
+                                     3.05 results of the test study (run on Anunna by 3.04): trials, learning curves,
+                                     best trial scores, confusion matrix, prediction maps, time estimate of the full study
+                                     3.06 the full tuning study (laptop): 2 chains of 3-day worker jobs for 14 days,
+                                     48 h per trial; status, cost, logs and journal
+                                     3.07 start design of the tuning study: 20 balanced first trials (pairs, decoders,
+                                     fine-tuning, Latin hypercube learning rates), run order and schedule
+hpc/             Slurm job scripts for Anunna: pixi-install (environment), pixi-task-gpu (a Pixi task on one GPU),
+                 hpt-smoke.sh (GPU smoke test before a tuning study)
 src/tomer_peled_mgi_thesis/          reusable code: config (paths, .env), run logging
   single_file_galileo.py             Galileo model, copied unchanged from the Galileo repository
   classes.py                         merged classes 1-7 and the Geo-Wiki remapping
@@ -62,6 +72,14 @@ src/tomer_peled_mgi_thesis/          reusable code: config (paths, .env), run lo
                                      download (computePixels, staging), preprocess (stacks → HDF5 arrays),
                                      build (whole section 2 → appended to the HDF5, resumable),
                                      __main__ (`download-inputs` command: dev / train / val / all sites)
+  training/                          Galileo training (notebook 3.03), laid out as Galileo's src/: config
+                                     (TrainConfig), dataset (HDF5 -> Galileo inputs, marked verbatim/changed),
+                                     encoder (levels), decoders (Galileo linear; MLP and random forest after
+                                     Ball et al. 2026; U-Net and UPerNet after Escofet et al. 2025, from
+                                     TerraTorch), model (fine-tuning modes, checkpoints), finetune (training
+                                     loop, random forest fit, W&B, resuming), metrics,
+                                     tuning (Optuna TPE, time limit), experiments (RQ1 / RQ2a / RQ2b configs),
+                                     __main__ (`train-galileo`, `tune-galileo` commands)
 runs/            generated tables, figures, logs  — not in Git
 reports/         proposal LaTeX source, figures and bibliography
 tests/           pytest tests
@@ -80,13 +98,28 @@ pixi install --locked
 pixi run --locked notebook
 ```
 
-Training (3.01) logs to [Weights & Biases](https://wandb.ai), team `tomer-a-peled`, project `Tomer Thesis`: run `pixi run wandb login` once, or set
-`WANDB_MODE=offline` in `.env` to keep runs local (see `.env.example`). The environment installs CUDA PyTorch
-(needs an NVIDIA driver for CUDA 13). Training saves a checkpoint after every epoch in `runs/models/<run name>/`; rerunning 3.01 after an interruption resumes from the last finished epoch.
+Training (3.03, `train-galileo`, `tune-galileo`) logs to [Weights & Biases](https://wandb.ai), team `tomer-a-peled`, project `Tomer Thesis`: run `pixi run wandb login` once, or set
+`WANDB_MODE=offline` in `.env` to keep runs local (see `.env.example`). If W&B cannot be reached when a run starts, training retries
+twice (after 1 and 2 minutes) and then logs that run offline instead of stopping; upload it later with
+`pixi run wandb sync runs/wandb/offline-run-*`. The environment installs CUDA PyTorch
+(needs an NVIDIA driver for CUDA 13). Training saves a checkpoint after every epoch in `runs/models/<run name>/`; rerunning
+after an interruption resumes from the last finished epoch.
 
-To train on Anunna (WUR HPC) instead of the laptop, run [3.02](notebooks/model_training/3.02-tp-anunna-training-job.ipynb)
+The test tuning study runs from [3.04](notebooks/model_training/3.04-tp-anunna-hpt-test.ipynb) on the laptop: it puts the
+pushed commit plus the local changes into a job folder on Lustre (`hpt/<study>/`, inputs linked to the 3.02 clone) and
+submits a chain of jobs (environment, a GPU smoke test `hpc/hpt-smoke.sh` with the opt-in test
+`tests/integration/test_training_gpu.py`, two `tune-galileo` workers, and 3.05). Rerun it to see the status and, once
+the study has ended, fetch the executed 3.05. The full study runs the same way from
+[3.06](notebooks/model_training/3.06-tp-anunna-hpt-study.ipynb): 48 h per trial (so Galileo Base with patch 2 trains all
+20 epochs), 14 days, each worker a chain of 3-day jobs (the GPU partition's limit) that each start no trial that could
+outlast their own time limit (`--finish-within`). Its first 20 trials are a balanced start design from
+[3.07](notebooks/model_training/3.07-tp-hpt-start-design.ipynb) (`src/tomer_peled_mgi_thesis/training/start_design.csv`),
+which every worker job queues with `--design`; TPE chooses the rest.
+
+Models are trained on Anunna (WUR HPC), not on the laptop: run [3.02](notebooks/model_training/3.02-tp-anunna-training-job.ipynb)
 from the laptop: it clones the pushed commit into Lustre, copies the site file and Galileo weights, builds the
-environment in a CPU job and runs 3.01 in a single-GPU job, then reports its use and cost. It needs `ANUNNA_USER`,
+environment in a CPU job and runs 3.03 in a single-GPU job, then reports its use and cost. The same GPU job script runs
+the training commands (`hpc/pixi-task-gpu.sbatch train-galileo ...` or `tune-galileo ...`, see below). It needs `ANUNNA_USER`,
 `ANUNNA_PROJECT` and an ssh-agent in `.env` (see `.env.example` and the notebook's section 0). The lock includes
 `linux-64` for this.
 
@@ -103,7 +136,10 @@ Each notebook can also run headless; it is executed in place, so its outputs are
 | `pixi run --locked check-site-input-variety` | 0.15 — site means of every input for the completed sites: spread between sites vs over time, correlation between modalities, differences between majority classes (Kruskal-Wallis effect size, boxplots, class profiles); read-only |
 | `pixi run --locked check-pixel-input-class` | 0.16 — per labelled pixel of the completed sites: which inputs differ between the pixel classes (Kruskal-Wallis effect size vs the majority-class one of 0.15, boxplots), which input tells which class apart (one-vs-rest AUC), and what the per-pixel inputs still separate within a site; for Crops / Herbaceous / Shrubs, phenology metrics from the S1 and S2 time series (timing relative to the rain peak, green-up and senescence rates, dry-season level, S1 seasonal change), pairwise AUC and a site-grouped gradient-boosting check (means vs + time series); read-only |
 | `pixi run --locked check-s2-cloudscore` | 0.08 — S2 composites with Galileo's cloud score vs Cloud Score+ for 100 sites: EECU, clear share, value differences |
-| `pixi run --locked check-galileo-training` | 3.01 — first lightweight Galileo model (Tiny, LoRA, patch 4, U-Net head, class-balanced cross-entropy; ~2 h on an 8 GB laptop GPU): trained on the train-split (dev subset) sites with inputs, evaluated on the validation-split sites with inputs against a majority-class baseline (per-class F1, confusion matrix, prediction maps), logged to W&B with a checkpoint in `runs/models/` (needs the Galileo weights in `data/external/galileo/`, see its README, and a CUDA GPU) |
+| `pixi run --locked check-galileo-training` | 3.03 — step-by-step walkthrough of the `training` package and one trained model (the 3.01 run: Tiny, LoRA, patch 4, U-Net head, class-balanced cross-entropy; ~25 min on an A100): trained on the train-split sites with inputs, evaluated on the validation-split sites with inputs against a majority-class baseline (per-class F1, confusion matrix, prediction maps), logged to W&B with a checkpoint in `runs/models/`; run on Anunna through 3.02 (needs the Galileo weights in `data/external/galileo/`, see its README, and a GPU) |
+| `pixi run --locked train-galileo --name <run>` | one training run without the notebook (Slurm: `hpc/pixi-task-gpu.sbatch train-galileo ...`): `--set field=value` / `--config file.json` change the `TrainConfig`, `--train-sites dev|train`, `--max-train-sites`, `--stop-after`; resumes from `runs/models/<run>/last.pt` when rerun. `--help` lists the options |
+| `pixi run --locked tune-galileo --study <name>` | one worker of an Optuna study (single-objective TPE after 20 start-up trials, random or a `--design` table: maximise validation macro F1 over model size, patch size, decoder (linear, MLP, U-Net, UperNet), fine-tuning and the two learning rates); `--max-train-hours 3` (required) is the time limit of each trial; jobs with the same `--study` share `runs/tuning/<name>.journal` and run trials in parallel; `--finish-by 2026-12-17T08:30` makes a worker start no trial that could end later, `--finish-within 71.5` the same counted in hours from the worker's start (for chained Slurm jobs); `--design src/tomer_peled_mgi_thesis/training/start_design.csv` queues the start design (3.07) once per study |
+| `pixi run --locked check-hpt-test-results` | 3.05 — results of the test tuning study, executed on Anunna by the last job of 3.04: trials per worker, validation macro F1 per hyperparameter, learning curves and hours per epoch, best trial on all validation sites (scores vs majority class, per-class table, confusion matrix, prediction maps), time estimate of the full study |
 | `pixi run --locked build-targets` | section 1 without the notebook: Geo-Wiki download, Africa, merged classes, train/val split, dev subset → HDF5 site file. Keeps an existing file; `--overwrite` replaces it, including downloaded inputs. See [Reference site file](#reference-site-file-section-1) |
 | `pixi run --locked download-inputs --sites dev` | section 2 for a group of sites: `--sites dev` (10,000-site dev subset, default), `train` (all train-split sites, dev included), `val` (validation split) or `all`; add `--max-sites 3` to test (~150 EECU-s per site) and `--keep-staged` to keep every downloaded site as a backup (~1.4 MB per site). Resumable: rerun the same command after an interruption. See [Input modalities](#input-modalities-section-2) |
 | `pixi run --locked test` | pytest suite |

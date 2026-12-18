@@ -7,6 +7,11 @@
 #   sbatch --comment=<project number> --output=<clone>/runs/slurm/%x_%j.out \
 #          --export=ALL,PIXI_BIN=<pixi>,PIXI_CACHE_DIR=<cache> hpc/pixi-task-gpu.sbatch check-galileo-training
 #
+# Arguments after the task name are passed on to it, e.g. a training run or one worker of a tuning study:
+#
+#   sbatch ... hpc/pixi-task-gpu.sbatch train-galileo --name rq1 --train-sites train
+#   sbatch ... hpc/pixi-task-gpu.sbatch tune-galileo --study hpo-1 --n-trials 2 --max-train-hours 3
+#
 # Resources: one GPU with bf16 (A100, L40S or A6000; the V100s have no bf16), 4 cores and 6G memory, 50 minutes.
 # Measured (job 44881511, 2026-12-15, 3.01 with 3,156 train / 1,000 val sites, A100): 24 min, 93 % CPU use of
 # 4 cores, peak memory 4.2 GB, GPU use ~88 %. The limit is about 2x that run (an L40S or A6000 is slower than an
@@ -22,7 +27,8 @@
 #SBATCH --time=00:50:00
 
 set -euo pipefail
-task=${1:?usage: sbatch [options] hpc/pixi-task-gpu.sbatch <pixi task>}
+task=${1:?usage: sbatch [options] hpc/pixi-task-gpu.sbatch <pixi task> [task arguments]}
+shift
 : "${PIXI_BIN:?PIXI_BIN (path to the pixi executable on Lustre) is not set}"
 cd "$SLURM_SUBMIT_DIR"
 
@@ -39,10 +45,10 @@ nvidia-smi --query-gpu=timestamp,name,utilization.gpu,memory.used,memory.total -
 gpu_pid=$!
 trap 'kill $gpu_pid 2>/dev/null || true; rm -rf "$work"' EXIT
 
-echo "job $SLURM_JOB_ID on $(hostname), task '$task', commit $(git rev-parse --short HEAD), $(date -u +%FT%TZ)"
+echo "job $SLURM_JOB_ID on $(hostname), task '$task $*', commit $(git rev-parse --short HEAD), $(date -u +%FT%TZ)"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
 "$PIXI_BIN" run --locked python -c "import torch; x = torch.ones(2, device='cuda'); \
 print('torch', torch.__version__, 'CUDA', torch.version.cuda, torch.cuda.get_device_name(0), 'bf16', torch.cuda.is_bf16_supported(), (x + x).sum().item())"
 
-"$PIXI_BIN" run --locked "$task"
+"$PIXI_BIN" run --locked "$task" "$@"
 echo "task '$task' finished $(date -u +%FT%TZ)"

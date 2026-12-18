@@ -1,7 +1,7 @@
 # Galileo pretrained encoders
 
 Pretrained Galileo encoder weights (Tseng et al., 2025, arXiv:2502.09356), used as the backbone for land cover
-fine-tuning (notebook `notebooks/model_training/3.01-tp-galileo-training-demo.ipynb`).
+fine-tuning (package `tomer_peled_mgi_thesis.training`, notebook `notebooks/model_training/3.03-tp-galileo-training.ipynb`).
 
 - Source: HuggingFace model repository `nasaharvest/galileo`, revision `f039dd5dde966a931baeda47eb680fa89b253e4e`
   (code: https://github.com/nasaharvest/galileo)
